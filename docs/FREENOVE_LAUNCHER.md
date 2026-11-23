@@ -155,6 +155,9 @@ Changed saves and retained baseline/latest records make capacity content-depende
 runtime orphan-sector collection currently follows package removal. No fixed
 package count, backup count or unlimited history is promised. Existing backup
 storage failures stop before pedal flash writes; do not weaken upstream refusals.
+The reproducible synthetic model, interpreter/version inventory and results are
+retained under `F:\ESP32Platform\audit\host-tests\20261123-050120-outrigger-capacity`.
+It approximates filesystem costs and does not run the complete Library/engine.
 
 Changing store size is an explicit **backup/export → recreate → restore/verify**
 operation. Keep a verified full raw image, current partition table and checksums;
@@ -208,15 +211,29 @@ uses image-relative offset zero, **never a device flash address**. Actual device
 allocation remains the coordinating process's responsibility; label lookup makes
 store-before-app and app-before-store layouts equally valid.
 
-### Flexible-size candidate
+### Current flexible-size build, 2026-11-23 UTC
 
-The updated source and host tests implement the policy above; MCU recompilation
-is pending at this documentation revision. New private loader-only image:
+The updated source `c35eea932777e853f55f4e3216b09ecca7762e2f` compiled cleanly
+with source epoch `1795410166`, the same pinned toolchain and managed build flags.
+The new mount guard is compiled and host-tested; physical qualification is separate.
+
+- Raw app: `F:\ESP32Platform\builds\outrigger-freenove_40-c35eea9\waveshare_169.ino.bin`.
+- Length **1,801,760 bytes**; rounded allocation **0x1C0000**.
+- SHA-256: `783f460b042dae182b00fcdaeacd98a96e1ff5e28163a5267e6023aaa2769e56`.
+- Static RAM: 98,364 of 327,680 bytes; no runtime free-memory measurement yet.
+- `build-result.json` alongside the image records clean source, epoch and tools.
+- Audit `F:\ESP32Platform\audit\builds\20261123-050314-outrigger-c35eea9` retains
+  the build log, image inspection and outcome. Host esptool validates checksum/hash,
+  ESP32-S3, 16 MB flash, DIO/80 MHz and ESP-IDF v5.5.5. The shared build lock was
+  independently reopened after the successful run.
+
+New private loader-only image:
 `F:\ESP32Platform\builds\outrigger-loader-store-4m-20261123\outr_store.bin`,
 4,194,304 bytes, SHA-256
 `22ed501271b75b1660373add54171b5795faac32249c9cc36b429eeb4a3ee260`.
-Host mount/readback passed with 4,153,344 free bytes. This has not been provisioned
-or mounted on hardware. The previous 6 MiB candidate remains retained separately.
+Host mount/readback passed with 4,153,344 free bytes. Host preparation does not
+establish physical provisioning or runtime mount; the coordinating project's
+status records device results. The previous 6 MiB candidate is retained separately.
 
 Actual Outrigger boot/display/touch, store mount, timed return, real MIDI,
 pedal backup/switching, content capacity and cold-start testing are still pending.
