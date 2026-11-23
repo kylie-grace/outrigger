@@ -12,9 +12,20 @@ static const esp_partition_t *running = &ourApp;
 static esp_ota_img_states_t imageState = ESP_OTA_IMG_PENDING_VERIFY;
 static int confirmCalls = 0, stateCalls = 0;
 static esp_err_t confirmResult = ESP_OK, stateResult = ESP_OK;
-static esp_partition_t store{0x840000, 0x600000, 0x40};
+static esp_flash_t mainFlash, otherFlash;
+esp_flash_t *esp_flash_default_chip = &mainFlash;
+static uint32_t configuredSize = 0x1000000, physicalSize = 0x1000000;
+static esp_err_t configuredResult = ESP_OK, physicalResult = ESP_OK;
+static esp_partition_t store{0x500000, 0x400000, 0x40, &mainFlash};
 static const esp_partition_t *foundStore = &store;
 static int findCalls = 0;
+
+esp_err_t esp_flash_get_size(esp_flash_t *chip, uint32_t *bytes) {
+  assert(chip == &mainFlash); *bytes = configuredSize; return configuredResult;
+}
+esp_err_t esp_flash_get_physical_size(esp_flash_t *chip, uint32_t *bytes) {
+  assert(chip == &mainFlash); *bytes = physicalSize; return physicalResult;
+}
 
 const esp_partition_t *esp_partition_find_first(esp_partition_type_t type, uint8_t subtype, const char *label) {
   assert(type == ESP_PARTITION_TYPE_DATA && subtype == ESP_PARTITION_SUBTYPE_ANY);
@@ -40,9 +51,47 @@ int main() {
   store.subtype = 0x83;
   assert(!launcher_store_valid());
   store.subtype = 0x40;
-  store.size = 0x5FF000;
+  store.size = 0x3FF000;
   assert(!launcher_store_valid());
+  store.size = 0x400001;
+  assert(!launcher_store_valid());
+  store.size = 0x400000;
+  ++store.address;
+  assert(!launcher_store_valid());
+  --store.address;
+  assert(launcher_store_valid());
   store.size = 0x600000;
+  assert(launcher_store_valid());
+  store.size = 0x800000;  // no arbitrary six-MiB ceiling
+  assert(launcher_store_valid());
+  store.size = 0x400000;
+  store.address = 0xC00000;  // exact physical end is valid
+  assert(launcher_store_valid());
+  store.address += 0x1000;
+  assert(!launcher_store_valid());
+  store.address = 0xFFFFF000;  // would overflow naive address + size
+  assert(!launcher_store_valid());
+  store.address = 0x500000;
+  physicalSize = 0x800000;
+  assert(!launcher_store_valid());
+  physicalSize = 0x1000000;
+  configuredSize = 0x800000;
+  assert(!launcher_store_valid());
+  configuredSize = 0x1000000;
+  configuredResult = -1;
+  assert(!launcher_store_valid());
+  configuredResult = ESP_OK;
+  physicalResult = -1;
+  assert(!launcher_store_valid());
+  physicalResult = ESP_OK;
+  store.flash_chip = &otherFlash;
+  assert(!launcher_store_valid());
+  store.flash_chip = nullptr;
+  esp_flash_default_chip = nullptr;
+  assert(!launcher_store_valid());
+  esp_flash_default_chip = &mainFlash;
+  store.flash_chip = &mainFlash;
+  assert(launcher_store_valid());
   foundStore = nullptr;
   assert(!launcher_store_valid());
   foundStore = &store;
@@ -94,5 +143,5 @@ int main() {
   update_boot();
   assert(!update_status().pending_verify && stateCalls == before);
   puts("launcher update: all ESP32 ingress refused; only healthy running-app confirmation allowed");
-  puts("launcher store: only named custom subtype 0x40 and exact 6 MiB allocation accepted");
+  puts("launcher store: custom subtype 0x40; aligned >=4 MiB; bounded by configured and physical main flash");
 }

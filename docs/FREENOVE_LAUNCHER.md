@@ -87,9 +87,11 @@ both actions together. This interaction remains a pending physical test.
 
 ## Owned persistent store
 
-Managed storage is explicitly **DATA subtype 0x40, label `outr_store`, 6 MiB**.
-Both Loader and Computer-mode add-firmware paths verify the label's data
-partition, exact subtype and size before mounting. They mount with
+Managed storage is explicitly **DATA subtype 0x40, label `outr_store`**, initially
+**4 MiB**. Its allocation size is configurable in the reviewed partition layout,
+with a 4 MiB minimum and 4 KiB aligned size/address. Both mount paths require
+the main flash chip and bound the allocation against both SDK-configured and
+physically detected flash size; there is no arbitrary 6 MiB maximum. They mount with
 `formatOnFail=false`; a wrong/missing/unreadable allocation reports an error.
 It is never silently formatted or replaced with another app's data partition.
 
@@ -128,28 +130,52 @@ pedal package is preselected or automatically installed.
 The blob's redistribution license is unresolved upstream. It and any filesystem
 image containing it stay in ignored private F: artifacts, outside source Git and
 public releases. Existing provenance/redistribution scanners are retained.
-The local initial 6 MiB loader-only image was created and host-mounted/readback
+The local initial 4 MiB loader-only image was created and host-mounted/readback
 checked with littlefs-python 0.19.0; this is not an ESP32 mount or physical test.
 
 ## Qualification and capacity
 
-The six-MiB allocation fits the current 16 MiB platform with native deck and an
-Outrigger app up to 3 MiB; final offsets must use the actual compiled size and live
-table. Store capacity for arbitrary pedal contents is not yet established.
-Keep upstream free-space checks: adding a package requires 1,716,224 free bytes
-for its package and backup reserves. Baseline/latest backups, sector deduplication,
-directory metadata and pending transactions make capacity content-dependent.
-No promise is made that the maximum ten package entries all fit.
+The initial 4 MiB allocation leaves room for future applications. This is not a
+four-fixed-slot architecture: actual app sizes and the live table determine
+resident capacity; additional images can remain in Launcher's SD library and be
+installed into selected slots as needed. Do not overwrite another app implicitly.
+With the earlier 0x1C0000 Outrigger allocation, the existing prefix through native
+deck plus a 4 MiB store and Outrigger would leave 0x540000 (5.25 MiB) free. Final
+layout must use the current compiled image size, not that example as a fixed map.
+
+The loader-only image has ten allocated LittleFS blocks, 40,960 bytes, leaving
+4,153,344 bytes initially. Upstream import still requires 1,716,224 free bytes:
+1,114,112 for backup reserve plus 602,112 for package allowance. This threshold is
+not a worst-case guarantee after LittleFS directory/transaction overhead.
+A RAM-only synthetic model with fully unique sectors used 2,437,120 bytes for one
+full backup, then 3,362,816 after one unique package; a second unrelated backup ran
+out of space. These artificial contents measure filesystem overhead, not actual
+pedal contents or a physical test. Blank/shared sectors deduplicate in normal use.
+Changed saves and retained baseline/latest records make capacity content-dependent;
+runtime orphan-sector collection currently follows package removal. No fixed
+package count, backup count or unlimited history is promised. Existing backup
+storage failures stop before pedal flash writes; do not weaken upstream refusals.
+
+Changing store size is an explicit **backup/export → recreate → restore/verify**
+operation. Keep a verified full raw image, current partition table and checksums;
+export every file, including safety backups and manifests; build a new matching-
+size filesystem and copy/verify the complete tree before provisioning it. A raw
+image is valid only for its original geometry: do not truncate/pad it or merely
+edit the table to resize. Preserve the original rollback image until the new
+store is qualified. Firmware never formats or resizes the store on mount failure.
 
 Executed host checks at implementation time:
 
 - Four board profiles validate and 43 board-generation/blob tests pass.
 - Actual managed updater/store code compiles with MSVC `/W4 /WX`; update ingress,
-  running-app confirmation, absent/wrong-subtype/wrong-size store cases pass.
+  running-app confirmation, missing/mistyped/undersized/unaligned stores,
+  external chips, failed capacity queries and overflow/out-of-bounds cases pass.
+- Valid 4, 6 and 8 MiB host metadata cases pass; actual Launcher byte-preservation
+  checks exercise complete 4 and 6 MiB stores.
 - Actual Launcher extraction/source-preservation checks are detailed separately
   in STORE_PRESERVATION; they do not simulate a power cut or prove hardware mount.
 
-### Compiled artifact, 2026-11-23 UTC
+### Earlier compiled artifact, 2026-11-23 UTC
 
 The clean source revision `e1114f57093ea1dfd8185cbf8d509bc0e1e62a22` compiled
 successfully with source epoch `1795407446` and the pinned Windows toolchain.
@@ -173,12 +199,24 @@ units and the final link passed on the retry. The upstream standalone partition
 table produces a recovery-name warning; that table is not installed on this
 platform. The exclusive shared build lock was independently reopened after exit.
 
-The private loader-only `outr_store.bin` is 6,291,456 bytes with SHA-256
+This earlier app enforces exactly 6 MiB and is superseded by the flexible-size
+source. Do not use it with the new 4 MiB initial store. The corresponding old
+private loader-only `outr_store.bin` is 6,291,456 bytes with SHA-256
 `ce9666b475c479999da653accf35998a40d36a294fefc6be5ae45ef82cbdc45b` under
 `F:\ESP32Platform\builds\outrigger-loader-store-20261123`. Its geometry CSV
 uses image-relative offset zero, **never a device flash address**. Actual device
 allocation remains the coordinating process's responsibility; label lookup makes
 store-before-app and app-before-store layouts equally valid.
+
+### Flexible-size candidate
+
+The updated source and host tests implement the policy above; MCU recompilation
+is pending at this documentation revision. New private loader-only image:
+`F:\ESP32Platform\builds\outrigger-loader-store-4m-20261123\outr_store.bin`,
+4,194,304 bytes, SHA-256
+`22ed501271b75b1660373add54171b5795faac32249c9cc36b429eeb4a3ee260`.
+Host mount/readback passed with 4,153,344 free bytes. This has not been provisioned
+or mounted on hardware. The previous 6 MiB candidate remains retained separately.
 
 Actual Outrigger boot/display/touch, store mount, timed return, real MIDI,
 pedal backup/switching, content capacity and cold-start testing are still pending.

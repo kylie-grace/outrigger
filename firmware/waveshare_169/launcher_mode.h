@@ -16,5 +16,9 @@ constexpr const char *kBootNamespace = kManaged ? "outr_boot" : "boot";
 constexpr const char *kWifiNamespace = kManaged ? "outr_wifi" : "wifi";
 constexpr const char *kBoardNamespace = kManaged ? "outr_board" : "boardprof";
 constexpr unsigned kStoreSubtype = 0x40;
-constexpr unsigned kStoreBytes = 0x600000;
+// Size is an explicit partition-layout choice, not a fixed four-app plan.
+// Four MiB is the reviewed starting minimum; larger stores can be provisioned
+// within the actual main flash. Never resize an existing filesystem in place.
+constexpr unsigned kStoreMinBytes = 0x400000;
+constexpr unsigned kStoreBlockBytes = 4096;
 } // namespace launcher_mode

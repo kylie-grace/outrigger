@@ -14,14 +14,14 @@ static LauncherPartitionEntry entry(uint8_t type, uint8_t subtype, uint32_t at, 
     out.type = type; out.subtype = subtype; out.offset = at; out.size = size;
     strncpy(out.label, label, sizeof(out.label) - 1); return out;
 }
-static LauncherPartitionTable fixture() {
+static LauncherPartitionTable fixture(uint32_t storeBytes) {
     LauncherPartitionTable table;
     table.flashSize = 0x1000000;
     table.entries = {
         entry(1, 2, 0x9000, 0x5000, "nvs"), entry(1, 0, 0xE000, 0x2000, "otadata"),
         entry(0, 0x20, 0x10000, 0x180000, "launcher"), entry(1, 3, 0x190000, 0x10000, "coredump"),
         entry(0, 0x10, 0x1A0000, 0x220000, "fm1bud"), entry(0, 0x11, 0x3C0000, 0x200000, "vdeck"),
-        entry(0, 0x12, 0x5C0000, 0x200000, "outrig"), entry(1, 0x40, 0x7C0000, 0x600000, "outr_store"),
+        entry(0, 0x12, 0x5C0000, 0x200000, "outrig"), entry(1, 0x40, 0x7C0000, storeBytes, "outr_store"),
     };
     assert(launcherPartitionValidate(table)); return table;
 }
@@ -52,10 +52,11 @@ static void sameIdentity(const LauncherPartitionTable& a, const LauncherPartitio
 }
 static void noEraseBefore(uint32_t at) { for (const auto& op : erases) assert(op.address >= at); }
 
-int main() {
-    setvbuf(stdout, nullptr, _IONBF, 0);
+static void preservationCases(uint32_t storeBytes) {
+    printf("Testing custom store size 0x%X\n", unsigned(storeBytes));
+    lnvs::registry.clear(); linkedFat.clear(); linkedSpiffs = ""; chooseLabel = "";
     String error;
-    auto baseline = fixture(); seed(baseline);
+    auto baseline = fixture(storeBytes); seed(baseline);
     assert(!launcherPartitionFindByLabel(baseline, "launcher")->isOtaApp());
     assert(launcherPartitionFindByLabel(baseline, "launcher")->isFactoryOrTestApp());
     auto store = *launcherPartitionFindByLabel(baseline, "outr_store");
@@ -76,7 +77,8 @@ int main() {
     puts("PASS actual default install-data reclaim passes retain all apps and custom store");
 
     auto full = baseline;
-    full.entries.push_back(entry(1, 0x41, 0xDC0000, 0x240000, "reserved"));
+    const uint32_t storeEnd = 0x7C0000 + storeBytes;
+    full.entries.push_back(entry(1, 0x41, storeEnd, 0x1000000 - storeEnd, "reserved"));
     std::vector<LauncherInstallDataPartition> payloads;
     LauncherPartitionEntry selected;
     chooseLabel = "Use outrig partition";
@@ -106,14 +108,14 @@ int main() {
     assert(contents(compact, "outr_store") == beforeMove);
     for (const char* label : {"launcher", "fm1bud", "vdeck", "outrig"}) sameIdentity(sparse, compact, label);
     noEraseBefore(0x7C0000);
-    puts("PASS actual compaction + forward overlapping raw migration preserve all six MiB");
+    puts("PASS actual compaction + forward overlapping raw migration preserve the entire store");
 
     auto backwards = baseline;
     seed(backwards); const auto beforeRight = contents(backwards, "outr_store");
     auto right = backwards; launcherPartitionFindByLabel(right, "outr_store")->offset += 0x200000;
     assert(launcherPartitionMigrateMovedData(backwards, right, &error));
     assert(contents(right, "outr_store") == beforeRight); noEraseBefore(0x7C0000);
-    puts("PASS actual reverse overlapping raw migration preserves all six MiB");
+    puts("PASS actual reverse overlapping raw migration preserves the entire store");
 
     currentTable = baseline; seed(currentTable); const auto beforeDelete = contents(currentTable, "outr_store");
     const auto fm1 = contents(currentTable, "fm1bud"), vdeck = contents(currentTable, "vdeck");
@@ -144,4 +146,10 @@ int main() {
     assert(!launcherPartitionFindByLabel(explicitDelete, "outr_store"));
     puts("PASS explicit advanced deletion remains destructive (documented exclusion)");
     puts("Preservation source checks passed; no physical hardware or power-loss claim");
+}
+
+int main() {
+    setvbuf(stdout, nullptr, _IONBF, 0);
+    preservationCases(0x400000);
+    preservationCases(0x600000);
 }
