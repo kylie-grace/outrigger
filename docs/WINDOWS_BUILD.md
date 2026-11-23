@@ -106,6 +106,12 @@ This translates upstream `make build` to native Windows invocation, with:
   WIFI_BOOTLOOP, OTA_NEVER_CONFIRM or Recorder/Synth flags are enabled.
 - Windows' packaged ctags path, without the Makefile's Homebrew override.
 
+Include roots use normalized `-IF:/...` tokens without embedded quote characters.
+The pinned Windows GCC treats an argument containing `-I"F:/..."` as a literal
+quoted directory; a direct header-preprocessor probe failed with that form and
+passed with the unquoted token. Include paths containing whitespace are refused
+instead of silently producing a broken recipe.
+
 On success, the raw application is `waveshare_169.ino.bin`; the shared upstream
 sketch name is intentional. `build-result.json` records its exact source commit,
 dirty state, length and SHA-256. Compilation is not a hardware pass.

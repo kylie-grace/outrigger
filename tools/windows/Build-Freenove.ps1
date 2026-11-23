@@ -72,9 +72,16 @@ try {
     if ($LASTEXITCODE -ne 0 -or $fqbn -ne 'esp32:esp32:esp32s3:USBMode=default,FlashSize=16M,PSRAM=opi') {
         throw "Unexpected Freenove FQBN: $fqbn"
     }
-    $includeGenerated = '-I"' + $generated.Replace('\','/') + '"'
-    $includeSketch = '-I"' + (Join-Path $project.Repo 'firmware\waveshare_169').Replace('\','/') + '"'
-    $lvConfig = '-DLV_CONF_INCLUDE_SIMPLE -I"' + (Join-Path $project.Repo 'firmware\config').Replace('\','/') + '"'
+    # Arduino CLI's Windows recipe passes embedded quotes inside -I tokens
+    # through to GCC literally. The approved include roots have no spaces.
+    $sketchInclude = Join-Path $project.Repo 'firmware\waveshare_169'
+    $lvInclude = Join-Path $project.Repo 'firmware\config'
+    foreach ($includePath in @($generated,$sketchInclude,$lvInclude)) {
+        if ($includePath -match '\s') { throw "Unsupported whitespace in compiler include path: $includePath" }
+    }
+    $includeGenerated = '-I' + $generated.Replace('\','/')
+    $includeSketch = '-I' + $sketchInclude.Replace('\','/')
+    $lvConfig = '-DLV_CONF_INCLUDE_SIMPLE -I' + $lvInclude.Replace('\','/')
     $cppFlags = "$includeGenerated $includeSketch -DESP_USB_HOST_MAX_SERIAL_PORTS=0 -DAPP_LOADER=1 -DAPP_WEB_UI=1 -DFM1_LOADER_WRITES=1 -DOUTRIGGER_LAUNCHER_MANAGED=1 $lvConfig"
     $arguments = @('compile','--fqbn',$fqbn,
         '--build-property','upload.maximum_size=3145728',
