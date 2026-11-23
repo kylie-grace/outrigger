@@ -235,9 +235,29 @@ Host mount/readback passed with 4,153,344 free bytes. Host preparation does not
 establish physical provisioning or runtime mount; the coordinating project's
 status records device results. The previous 6 MiB candidate is retained separately.
 
-Actual Outrigger boot/display/touch, store mount, timed return, real MIDI,
-pedal backup/switching, content capacity and cold-start testing are still pending.
+The owner confirms Outrigger's visible boot/display and touchscreen
+Setup → Return to Launcher. Detailed display/touch precision, runtime store
+mount, real MIDI, pedal backup/switching, content capacity and cold-start stress
+remain pending. These observations do not qualify all board features.
 The user will test the real FM1 after all screen apps
 are ready. Direct USB replaces the workstation connection; do not infer physical
 MIDI success from a build or console response. A powered hub/controller is needed
 for the full routing rig, within the existing eight-channel limit.
+
+## Installed platform checkpoint
+
+Source c35eea9 raw app SHA-256
+`783f460b042dae182b00fcdaeacd98a96e1ff5e28163a5267e6023aaa2769e56`
+is independently ROM-verified at 0x900000 in a 0x1C0000 allocation. The current
+DATA/0x40 store is 0x500000/0x400000. These are this device's allocations,
+not fixed addresses in the firmware. The resulting platform leaves 5.25 MiB
+free for future applications.
+
+After initial Outrigger operation, the complete current 4 MiB store was read
+through ROM and independently verified, SHA-256
+`71dcf3f27af9add325e1efea411159a76423aa51aa1114aba197acfb7951ebec`.
+It is retained privately at
+`F:\ESP32Platform\backups\20261123-010525-outrigger-store-ea1ed647\outr_store.bin`.
+This runtime snapshot differs from the initial loader-only template; preserve
+it rather than restoring a template over current data. The source board's
+qualification remains experimental pending the outstanding real-pedal tests.
