@@ -1,4 +1,7 @@
 #include "update_app.h"
+#include "launcher_mode.h"
+
+#if !OUTRIGGER_LAUNCHER_MANAGED
 
 #include <LittleFS.h>
 #include <Preferences.h>
@@ -31,6 +34,16 @@
 extern "C" bool verifyRollbackLater() { return true; }
 
 namespace {
+
+// A standalone image accidentally installed under Launcher must not treat
+// unrelated OTA_0/OTA_1 applications as its own app/recovery slots.
+bool launcher_present() {
+  return esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_TEST, nullptr) != nullptr;
+}
+bool refuse_launcher_update(const char **why) {
+  if (why) *why = "Update Outrigger through Launcher";
+  return false;
+}
 
 constexpr uint32_t kConfirmAfterMs = 10000;
 constexpr uint32_t kConfirmDeadlineMs = 120000;
@@ -193,6 +206,7 @@ void start_failed(const char *why) {
 // On the loop task, once u/next.bin has arrived and checked out.
 void start_update() {
   start_ready = false;
+  if (launcher_present()) return;
   const char *why = "";
 #if APP_LOADER
   if (loader_busy()) return start_failed("the Loader started a job");
@@ -231,6 +245,7 @@ void publish() {
 
 // esp_timer's task, not the loop: it fires even when the loop never returns.
 void on_deadline(void *) {
+  if (launcher_present()) return;
 #if APP_LOADER
   if (loader_busy()) {  // a restart mid-install leaves the FM-1's app half-written
     esp_timer_start_once(deadline, 10 * 1000000ULL);
@@ -269,6 +284,12 @@ void update_boot() {
   esp_ota_img_states_t st;
   pending = esp_ota_get_state_partition(esp_ota_get_running_partition(), &st) == ESP_OK &&
             st == ESP_OTA_IMG_PENDING_VERIFY;
+  if (launcher_present()) {
+    rec = ota::Record{};
+    trial = false;
+    publish();
+    return; // no standalone record, recovery deadline, or store changes
+  }
   if (pending) {
     const esp_timer_create_args_t args = {on_deadline, nullptr, ESP_TIMER_TASK, "update", false};
     if (esp_timer_create(&args, &deadline) == ESP_OK) esp_timer_start_once(deadline, kConfirmDeadlineMs * 1000ULL);
@@ -291,6 +312,7 @@ void update_boot() {
 
 void update_loop(uint32_t now_ms, bool healthy) {
   if (healthy && now_ms > kConfirmAfterMs) confirm();
+  if (launcher_present()) return;
   if (start_ready.load()) start_update();
 }
 
@@ -306,6 +328,7 @@ UpdateStatus update_status() {
 }
 
 const char *update_recovery_sha() {
+  if (launcher_present()) return "managed";
   char *sha_hex = recovery_sha_hex;
   if (!sha_hex[0]) {
     const esp_partition_t *recovery =
@@ -323,6 +346,7 @@ const char *update_recovery_log() { return recovery_log; }
 
 bool update_receive_begin(bool recovery_slot, uint32_t size, const uint8_t sha256[32], const char *label,
                           const char **why) {
+  if (launcher_present()) return refuse_launcher_update(why);
   if (rx.active || start_ready.load()) return *why = "an update is already arriving", false;
   if (pending) return *why = "this image hasn't confirmed itself yet", false;
   if (rec.state != ota::State::Idle) return *why = "an update is under way", false;
@@ -362,6 +386,7 @@ bool update_receive_begin(bool recovery_slot, uint32_t size, const uint8_t sha25
 }
 
 bool update_receive_write(const uint8_t *data, size_t len, const char **why) {
+  if (launcher_present()) return refuse_launcher_update(why);
   if (!rx.active || rx.got + len > rx.size) return *why = "more bytes than announced", false;
   // An ESP32 app image starts with 0xE9 (esp_image_header_t): anything else
   // would only be found out after the copy, three trial boots later.
@@ -375,6 +400,7 @@ bool update_receive_write(const uint8_t *data, size_t len, const char **why) {
 }
 
 void update_receive_abort() {
+  if (launcher_present()) return;
   if (!rx.active) return;
   rx.active = false;
   mbedtls_sha256_free(&rx.sha);
@@ -389,6 +415,7 @@ void update_receive_abort() {
 }
 
 bool update_receive_end(const char **why) {
+  if (launcher_present()) return refuse_launcher_update(why);
   if (!rx.active || rx.got != rx.size) {
     update_receive_abort();
     return *why = "fewer bytes than announced", false;
@@ -427,3 +454,5 @@ bool update_receive_end(const char **why) {
   start_ready.store(true);
   return true;
 }
+
+#endif // !OUTRIGGER_LAUNCHER_MANAGED

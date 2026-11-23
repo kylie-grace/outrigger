@@ -131,6 +131,8 @@ struct UiHooks {
   // Setup's Remote diagnostics: turn it on or off; the app saves it and restarts.
   // Null in builds without the Web UI: no row then.
   void (*set_diagnostics)(bool on);
+  // Optional platform action; the app refuses while an FM1 transaction is busy.
+  void (*return_to_launcher)() = nullptr;
 };
 
 // Sets up LVGL, the display and the input, and builds the screens.

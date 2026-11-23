@@ -17,6 +17,7 @@ Arduino's own mklittlefs is x86-only on Apple Silicon, so this uses
 littlefs-python (make store-image installs it into build/tools-venv).
 """
 import hashlib
+import argparse
 import sys
 from pathlib import Path
 
@@ -50,22 +51,28 @@ def mount(image):
     return None
 
 
-def store_partition(csv_path):
+def store_partition(csv_path, label="store"):
     for line in Path(csv_path).read_text().splitlines():
         fields = [f.strip() for f in line.split("#", 1)[0].split(",")]
-        if fields and fields[0] == "store":
+        if fields and fields[0] == label:
             return int(fields[3], 0), int(fields[4], 0)
-    sys.exit("store_image: no 'store' partition in %s" % csv_path)
+    sys.exit("store_image: no '%s' partition in %s" % (label, csv_path))
 
 
 def main():
-    csv_path, out = sys.argv[1], Path(sys.argv[2])
-    offset, size = store_partition(csv_path)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("csv_path")
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--partition-label", default="store")
+    parser.add_argument("--loader", type=Path, default=BLOB)
+    args = parser.parse_args()
+    out = args.output
+    offset, size = store_partition(args.csv_path, args.partition_label)
     if size % BLOCK:
         sys.exit("store_image: store size 0x%x isn't whole blocks" % size)
-    blob = BLOB.read_bytes() if BLOB.is_file() else b""
+    blob = args.loader.read_bytes() if args.loader.is_file() else b""
     if hashlib.sha256(blob).hexdigest() != BLOB_SHA256:
-        sys.exit("store_image: %s missing or wrong: run `make fixtures`" % BLOB)
+        sys.exit("store_image: %s missing or wrong: provide the pinned loader blob" % args.loader)
 
     fs = littlefs.LittleFS(block_count=size // BLOCK, **GEOMETRY)
     fs.makedirs("loader", exist_ok=True)

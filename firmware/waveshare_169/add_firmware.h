@@ -19,3 +19,5 @@ void add_firmware_begin(const char *build);
 void add_firmware_feed(const uint8_t *in, size_t len, std::vector<uint8_t> &out);
 // The screen's line about an add, or "" when there's nothing to say.
 void add_firmware_line(char *out, size_t len);
+// True while a Computer-mode transfer or store mutation is in progress.
+bool add_firmware_busy();

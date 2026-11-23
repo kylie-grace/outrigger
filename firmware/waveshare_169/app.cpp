@@ -21,6 +21,8 @@
 #include <Preferences.h>
 #include <esp_app_desc.h>
 #include <esp_heap_caps.h>
+#include <esp_partition.h>
+#include <esp_sleep.h>
 #include <soc/rtc_cntl_reg.h>
 #include <soc/system_reg.h>
 #include <soc/usb_serial_jtag_reg.h>
@@ -43,6 +45,7 @@
 #include "midi_core.h"
 #include "status.h"
 #include "update_app.h"
+#include "launcher_mode.h"
 #if APP_LOADER
 #include "add_firmware.h"
 #include "loader_app.h"
@@ -74,6 +77,9 @@ static bool host_running = false;
 // setup() reached Play or Computer mode, not safe mode: an update's new image
 // may confirm itself (update_app.h).
 static bool booted_ok = false;
+#if OUTRIGGER_LAUNCHER_MANAGED
+static std::atomic<bool> leaving_for_launcher{false};
+#endif
 #if APP_LOADER && LOADER_SOAK
 static uint32_t soak_restart_at = 0;  // safe mode in a soak build: carry on after this
 #endif
@@ -211,6 +217,9 @@ static void on_disconnected(const EspUsbHostDeviceInfo &d) {
 }
 
 static void on_midi(const EspUsbHostMidiMessage &m) {
+#if OUTRIGGER_LAUNCHER_MANAGED
+  if (leaving_for_launcher.load()) return;
+#endif
   CRUMB_USB("midi");
   // Code index 0 and 1 are reserved: padding and cable events, not MIDI.
   if (m.codeIndex <= 1) return;
@@ -562,7 +571,7 @@ static void connect_computer() {
   if (loader_busy()) return;
 #endif
   Preferences boot;
-  boot.begin("boot", false);
+  boot.begin(launcher_mode::kBootNamespace, false);
   boot.putString("computer", this_build());
   boot.end();
   update_confirm_now(booted_ok);
@@ -590,7 +599,7 @@ static void set_diagnostics(bool on) {
 
 static void back_to_host() {
   Preferences boot;
-  boot.begin("boot", false);
+  boot.begin(launcher_mode::kBootNamespace, false);
   boot.remove("computer");
   boot.end();
   update_confirm_now(booted_ok);
@@ -599,7 +608,7 @@ static void back_to_host() {
 
 static midi_core::BootMode read_boot_mode() {
   Preferences boot;
-  boot.begin("boot", false);
+  boot.begin(launcher_mode::kBootNamespace, false);
   const String requested = boot.getString("computer", "");
   const midi_core::BootDecision d = midi_core::decide_boot_mode(requested.c_str(), this_build());
   if (d.clear_request) boot.remove("computer");
@@ -623,6 +632,58 @@ static void hand_usb_to_serial_jtag() {
   SET_PERI_REG_MASK(USB_SERIAL_JTAG_CONF0_REG, USB_SERIAL_JTAG_USB_PAD_ENABLE);
 }
 
+#if OUTRIGGER_LAUNCHER_MANAGED
+static void return_to_launcher() {
+#if APP_LOADER
+  if (loader_busy() || add_firmware_busy()) {
+    ui_set_network("FM1 job or USB transfer: wait before leaving");
+    ui_set_computer_status("Finish or cancel the transfer first");
+    return;
+  }
+#endif
+  const esp_partition_t *launcher =
+      esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_TEST, nullptr);
+  uint8_t magic = 0;
+  if (!launcher || launcher->address != 0x10000 ||
+      esp_partition_read(launcher, 0, &magic, 1) != ESP_OK || magic != 0xE9) {
+    ui_set_network("Launcher unavailable: use Computer mode");
+    ui_set_computer_status("Launcher unavailable");
+    return;
+  }
+  if (!computer_link_stop()) {
+    ui_set_computer_status("USB transfer finishing: try again");
+    return;
+  }
+  leaving_for_launcher = true;
+  if (host_running) {
+    EspUsbHostDeviceInfo devices[8];
+    const size_t count = usb.getDevices(devices, 8);
+    uint8_t silence[16 * 8];
+    for (uint8_t channel = 0; channel < 16; ++channel) {
+      const uint8_t sustain[] = {0x0B, static_cast<uint8_t>(0xB0 | channel), 64, 0};
+      const uint8_t notes[] = {0x0B, static_cast<uint8_t>(0xB0 | channel), 123, 0};
+      memcpy(silence + channel * 8, sustain, sizeof sustain);
+      memcpy(silence + channel * 8 + 4, notes, sizeof notes);
+    }
+    for (size_t i = 0; i < count; ++i) {
+      if (midi_core::device_role(devices[i].vid, devices[i].pid) != midi_core::Role::Target) continue;
+      usb.midiSend(silence, sizeof silence, devices[i].address); // sustain off and all notes off, all channels
+    }
+    delay(30); // allow the submitted USB-MIDI transfers to complete
+    usb.end();
+    host_running = false;
+  }
+#if APP_WEB_UI
+  web_stop();
+#endif
+  update_confirm_now(booted_ok);
+  // Existing keyboot enters APP_TEST on deep-sleep wake with DDLB=false.
+  // Keep the selected OTA app and all configuration unchanged.
+  esp_sleep_enable_timer_wakeup(100000);
+  esp_deep_sleep_start();
+}
+#endif
+
 void setup() {
   read_crumbs();
   update_boot();
@@ -631,7 +692,7 @@ void setup() {
   // BOOT held 3 s soon after a start: forget it, then Computer mode.
   board_watch_escape(connect_computer);
   const midi_core::BootMode mode = read_boot_mode();
-  prefs.begin("ui", false);
+  prefs.begin(launcher_mode::kUiNamespace, false);
   // An old "typeface" key from builds with a Pixel font stays in NVS, unread.
   UiSettings settings = {prefs.getUChar("text_size", 1)};
 #if APP_WEB_UI
@@ -642,6 +703,9 @@ void setup() {
   snprintf(firmware, sizeof firmware, "v %07lx%s %s", (unsigned long)kBuildTag.commit, kBuildTag.dirty ? "+" : "",
            kBuildTag.app_set);
   UiHooks hooks = {save_settings, connect_computer, back_to_host, nullptr, nullptr};
+#if OUTRIGGER_LAUNCHER_MANAGED
+  hooks.return_to_launcher = return_to_launcher;
+#endif
 #if APP_WEB_UI
   hooks.set_diagnostics = set_diagnostics;
 #endif

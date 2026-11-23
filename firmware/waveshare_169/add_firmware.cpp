@@ -2,11 +2,14 @@
 #if APP_LOADER
 
 #include "add_firmware.h"
+#include "launcher_mode.h"
+#include "launcher_store.h"
 
 #include <Arduino.h>
 #include <LittleFS.h>
 
 #include <string>
+#include <atomic>
 
 #include "host_ui.h"
 #include "library.h"
@@ -24,8 +27,11 @@ constexpr const char *kStoreMount = "/store";
 
 portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 char line[64] = "";  // under lock
+std::atomic<bool> busy{false};
 
 void set_line(const ReceiveStatus &s) {
+  busy = s.state == ReceiveStatus::State::Receiving || s.state == ReceiveStatus::State::Adding ||
+         s.state == ReceiveStatus::State::Removing;
   char text[sizeof line];
   switch (s.state) {
     case ReceiveStatus::State::Receiving:
@@ -60,7 +66,7 @@ Receiver *receiver = nullptr;
 }  // namespace
 
 void add_firmware_begin(const char *build) {
-  if (!LittleFS.begin(false, kStoreMount, 5, "store")) {
+  if (!launcher_store_valid() || !LittleFS.begin(false, kStoreMount, 5, launcher_mode::kStoreLabel)) {
     strlcpy(line, "Store unreadable: firmwares can't be added", sizeof line);
     return;
   }
@@ -85,5 +91,7 @@ void add_firmware_line(char *out, size_t len) {
   taskEXIT_CRITICAL(&lock);
   strlcpy(out, copy, len);
 }
+
+bool add_firmware_busy() { return busy.load(); }
 
 #endif  // APP_LOADER

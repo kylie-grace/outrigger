@@ -7,6 +7,7 @@
 #include <DNSServer.h>
 #include <ESPmDNS.h>
 #include <Preferences.h>
+#include "launcher_mode.h"
 #include <WiFi.h>
 #include <esp_core_dump.h>
 #include <esp_heap_caps.h>
@@ -982,6 +983,18 @@ static void join(const char *ssid, const char *pass) {
 static bool enabled = false;
 void web_set_enabled(bool on) { enabled = on; }
 bool web_running() { return started; }
+void web_stop() {
+  if (server) {
+    httpd_stop(server);
+    server = nullptr;
+  }
+  dns.stop();
+  MDNS.end();
+  WiFi.disconnect(false);
+  WiFi.mode(WIFI_OFF);
+  started = false;
+  enabled = false;
+}
 
 void web_begin(bool safe_mode) {
   if (started || !enabled) return;  // Remote diagnostics off: no Wi-Fi at all
@@ -1033,7 +1046,7 @@ void web_begin(bool safe_mode) {
   DLOG_LOOP("boot: %07lx%s %s, reset %s%s", (unsigned long)FW_VERSION, FW_DIRTY ? "+" : "", platform::kAppSetLabel,
             reset_name(r), safe_mode ? ", safe mode" : "");
 
-  wifi_prefs.begin("wifi", false);  // the web-UI spike's namespace: a network it saved still works
+  wifi_prefs.begin(launcher_mode::kWifiNamespace, false);
   strlcpy(saved_ssid, wifi_prefs.getString("ssid", "").c_str(), sizeof saved_ssid);
   strlcpy(saved_pass, wifi_prefs.getString("pass", "").c_str(), sizeof saved_pass);
   WiFi.persistent(false);  // credentials live in our own NVS namespace

@@ -4,6 +4,8 @@
 #if APP_LOADER
 
 #include "loader_app.h"
+#include "launcher_mode.h"
+#include "launcher_store.h"
 
 #include <Arduino.h>
 #include <LittleFS.h>
@@ -942,8 +944,10 @@ void loader_task(void *) {
 // The store's first check: mounted, rename-over works, and how full it is.
 void open_store() {
   DIAG("diag: mounting the store\n");
-  if (!LittleFS.begin(false, kStoreMount, 5, "store")) {  // never format: it holds backups
-    strlcpy(store_line, "Store unreadable: make flash-store", sizeof store_line);
+  if (!launcher_store_valid() ||
+      !LittleFS.begin(false, kStoreMount, 5, launcher_mode::kStoreLabel)) {  // never format: it holds backups
+    strlcpy(store_line, launcher_mode::kManaged ? "Store unreadable: return to Launcher" :
+                                               "Store unreadable: make flash-store", sizeof store_line);
     return;
   }
   storage = new PosixStorage(kStoreMount);

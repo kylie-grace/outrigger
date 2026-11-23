@@ -49,6 +49,8 @@ struct DiagState {
 void web_set_enabled(bool on);
 // True once web_begin started it: Remote diagnostics on.
 bool web_running();
+// Stops diagnostics and radio work before a platform handoff, on the loop task.
+void web_stop();
 void web_begin(bool safe_mode);
 void web_loop(uint32_t now_ms);
 void web_publish(const DiagState &state);

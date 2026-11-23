@@ -3,7 +3,11 @@
 // ('O' 'P', lib/board/src/profile_link.h) and, in Loader builds, adding a
 // firmware ('O' 'R', add_firmware.h). Each skips the other's frames.
 #pragma once
+#include <stdint.h>
 
 // Starts the link; back_to_host restarts for normal use (the profile link's 'B').
 // False when the USB serial driver didn't start: nothing can reach the board.
 bool computer_link_begin(const char *build, void (*back_to_host)());
+// Loop-task handoff: finish any in-progress store operation before stopping.
+// A timeout leaves the stop requested; retry after the worker has finished.
+bool computer_link_stop(uint32_t timeout_ms = 5000);

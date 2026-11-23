@@ -23,6 +23,7 @@
 #include "board_profile.h"
 #include "board_store.h"
 #include "touch_map.h"
+#include "launcher_mode.h"
 
 // The build's own board: what runs when no good profile is stored.
 extern const BoardProfile kBoard = BOARD_PROFILE_INIT;
@@ -35,7 +36,7 @@ static const BoardConfig &cfg = active;
 static const char *source = "built in";
 
 // ---------- The stored profile (NVS: its own namespace, so a settings reset keeps it) ----------
-static const char *kNamespace = "boardprof", *kKey = "blob";
+static const char *kNamespace = launcher_mode::kBoardNamespace, *kKey = "blob";
 
 size_t board_store_load(uint8_t *out, size_t max) {
   Preferences p;

@@ -7,6 +7,12 @@ name (`make build BOARD=freenove_28`) until someone runs it. The installer on ou
 (`site/installer/chip.js`): an original ESP32, C3 or C6, an S2 or P4, an S3 behind a converter chip, or an S3 without
 16 MB flash and 8 MB PSRAM each get told why, in plain words, and nothing is written.
 
+The four-inch FNK0104S now has an explicit `freenove_40` profile (480x320 ST7796,
+FT6336, rotation1), still untested in Outrigger. For the Launcher-managed variant,
+Windows build instructions and persistent-store ownership, see
+[Freenove under Launcher](FREENOVE_LAUNCHER.md). Its standalone table/installer
+must not replace an existing Launcher platform.
+
 ## Will my board work?
 
 It needs all four:

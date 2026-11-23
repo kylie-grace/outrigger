@@ -1323,6 +1323,9 @@ static void place_join_qr() {
 }
 
 static void computer_tapped(lv_event_t *) { push(computer_screen_confirm); }
+static void launcher_tapped(lv_event_t *) {
+  if (hooks.return_to_launcher) hooks.return_to_launcher();
+}
 static void run_computer_hold(Hold &) {
   if (hooks.connect_computer) hooks.connect_computer();
 }
@@ -1380,11 +1383,15 @@ static void build_setup() {
   // Rotate screen comes with the first board that can turn (a rect panel).
   lv_obj_t *sub;
   nav_row(t.content, LV_SYMBOL_USB " Computer mode", &sub, computer_tapped);
-  lv_label_set_text(sub, "For updates over USB");
+  lv_label_set_text(sub, hooks.return_to_launcher ? "Add FM1 firmware over USB" : "For updates over USB");
   if (hooks.set_diagnostics) {
     nav_row(t.content, LV_SYMBOL_WIFI " Remote diagnostics", &sub, diag_tapped);
     lv_label_set_text(sub, settings.diagnostics ? "On" : "Off");
     build_diag_page();
+  }
+  if (hooks.return_to_launcher) {
+    nav_row(t.content, LV_SYMBOL_HOME " Return to Launcher", &sub, launcher_tapped);
+    lv_label_set_text(sub, "Choose another screen application");
   }
 
   // Computer mode: its own page, and a hold, since it stops MIDI.
@@ -1392,8 +1399,10 @@ static void build_setup() {
   Page p = sub_page(&title, nullptr, true);
   computer_screen_confirm = p.scr;
   lv_label_set_text(title, "Computer mode");
-  text(p.content, "Restarts this board with MIDI off, so a computer can update it over USB.", kWhite, Role::Body);
-  text(p.content, "Open the installer page in Chrome or Edge. After an update it goes back to MIDI by itself.", kGrey,
+  text(p.content, hooks.return_to_launcher ? "Restarts Outrigger with MIDI off, so a computer can add FM1 firmware." :
+       "Restarts this board with MIDI off, so a computer can update it over USB.", kWhite, Role::Body);
+  text(p.content, hooks.return_to_launcher ? "Use Launcher to update the screen application. Existing FM1 backups stay in its store." :
+       "Open the installer page in Chrome or Edge. After an update it goes back to MIDI by itself.", kGrey,
        Role::Detail);
   hold_widget(foot_box(p), computer_hold, kYellow, run_computer_hold);
   hold_set(computer_hold, "restart in Computer mode", true);
@@ -1409,13 +1418,16 @@ static lv_obj_t *build_computer_screen(const char *info) {
   Page t = sub_page(&title, nullptr, false);
   lv_label_set_text(title, LV_SYMBOL_USB " Computer mode");
   set_colour(title, kYellow);
-  text(t.content, "MIDI is off. Plug this board into a computer and open the installer in Chrome or Edge.", kWhite,
+  text(t.content, hooks.return_to_launcher ? "MIDI is off. Plug this board into a computer to add FM1 firmware. Use Launcher for screen updates." :
+       "MIDI is off. Plug this board into a computer and open the installer in Chrome or Edge.", kWhite,
        Role::Body);
   computer_status_label = text(t.content, computer_status, kYellow, Role::Body);
   show_if(computer_status_label, computer_status[0]);
   text(t.content, info, kGrey, Role::Detail);
   network_labels[1] = network_label(t.content);
-  plain_button(foot_box(t), "Back to MIDI", back_to_host_tapped);
+  lv_obj_t *actions = foot_box(t);
+  plain_button(actions, "Back to MIDI", back_to_host_tapped);
+  if (hooks.return_to_launcher) plain_button(actions, "Return to Launcher", launcher_tapped);
   return t.scr;
 }
 
