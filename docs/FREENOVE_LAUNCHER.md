@@ -16,13 +16,13 @@ The current Makefile is authoritative over older architecture prose.
 
 | Function | Configuration |
 | --- | --- |
-| MCU / flash / PSRAM | ESP32-S3,16MiB flash,8MiB octal PSRAM |
-| Display | ST7796, native320x480, rotation1, landscape480x320, IPS |
-| SPI MOSI/MISO/SCK/CS/DC | 11/13/12/10/46,40MHz |
-| Display reset/backlight | no reset GPIO /45 active high |
-| Touch | FT6336-family at0x38, SDA16/SCL15/RST18/IRQ17 |
-| Audio | GPIO1 held high, amplifier disabled |
-| USB | native S3 connector, GPIO19/20; host and Computer mode share it |
+| MCU / flash / PSRAM | ESP32-S3, 16 MiB flash, 8 MiB octal PSRAM |
+| Display | ST7796, native 320x480, rotation 1, landscape 480x320, IPS |
+| SPI MOSI/MISO/SCK/CS/DC | 11/13/12/10/46, 40 MHz |
+| Display reset/backlight | no reset GPIO / 45 active high |
+| Touch | FT6336-family at 0x38, SDA 16 / SCL 15 / RST 18 / IRQ 17 |
+| Audio | GPIO 1 held high, amplifier disabled |
+| USB | native S3 connector, GPIO 19/20; host and Computer mode share it |
 
 Backlight and touch-reset GPIO holds are released before initialization for a
 warm handoff from another application. Board-specific Waveshare SPI-mode and
@@ -40,8 +40,8 @@ Use [WINDOWS_BUILD.md](WINDOWS_BUILD.md). The explicit Windows entry point is:
 .\tools\windows\Build-Freenove.ps1 -Compile # serialized MCU build
 ```
 
-Pins: Arduino CLI1.5.1, ESP32 core3.3.12, LVGL9.6.0, Arduino_GFX1.6.9 and
-vendored EspUsbHost2.10.1. The build selects `OUTRIGGER_LAUNCHER_MANAGED=1`,
+Pins: Arduino CLI 1.5.1, ESP32 core 3.3.12, LVGL 9.6.0, Arduino_GFX 1.6.9 and
+vendored EspUsbHost 2.10.1. The build selects `OUTRIGGER_LAUNCHER_MANAGED=1`,
 APP_LOADER/APP_WEB_UI/FM1_LOADER_WRITES=1 and no BENCH, SOAK or automatic
 diagnostic/restart variant. Serial-interface claims remain disabled to preserve
 the S3's eight USB host channels. A managed BENCH build is refused at compilation.
@@ -68,7 +68,7 @@ Choose **Setup → Return to Launcher**, or the same button in Computer mode.
 Return refuses during a Loader job or Computer-mode firmware transfer. It
 quiesces the serial worker before leaving, sends best-effort sustain-off/all-
 notes-off to connected FM1 endpoints, stops USB/diagnostics, and enters deep
-sleep with a100ms timer wake. It checks APP_TEST at0x10000 first, and preserves
+sleep with a 100 ms timer wake. It checks APP_TEST at 0x10000 first, and preserves
 the selected OTA application and settings. The platform's `DDLB=false` policy
 is required. Physical timed return, USB note cleanup and every reset path remain
 to be tested; source inspection is not proof that they work on this board.
@@ -77,15 +77,23 @@ Computer mode retains firmware-library transfer and board-profile protocols.
 It does not authorize using the upstream full-device installer on a multi-app
 board. Use Launcher to update the screen application.
 
+Normal first boot starts USB host mode, even with a workstation cable attached;
+there is no automatic PC detection. The COM port disappears once the host starts.
+Computer mode requires its explicit on-screen request and a restart. For initial
+installation, stage and independently verify the image before allowing its first
+boot. A simultaneous Computer-mode profile restart can win over Return during
+the profile reply delay; completed store work is already quiescent. Avoid issuing
+both actions together. This interaction remains a pending physical test.
+
 ## Owned persistent store
 
-Managed storage is explicitly **DATA subtype0x40, label `outr_store`,6MiB**.
+Managed storage is explicitly **DATA subtype 0x40, label `outr_store`, 6 MiB**.
 Both Loader and Computer-mode add-firmware paths verify the label's data
 partition, exact subtype and size before mounting. They mount with
 `formatOnFail=false`; a wrong/missing/unreadable allocation reports an error.
 It is never silently formatted or replaced with another app's data partition.
 
-Exact Arduino3.3.12 S3 SDK contains esp_littlefs1.22.3; its explicit-label
+Exact Arduino 3.3.12 S3 SDK contains esp_littlefs 1.22.3; its explicit-label
 lookup uses DATA/ANY subtype. See [STORE_PRESERVATION.md](STORE_PRESERVATION.md)
 for primary references and actual Launcher source tests. Custom subtype40 is
 kept by Launcher's default app uninstall/reclaim behavior and raw migration;
@@ -120,30 +128,61 @@ pedal package is preselected or automatically installed.
 The blob's redistribution license is unresolved upstream. It and any filesystem
 image containing it stay in ignored private F: artifacts, outside source Git and
 public releases. Existing provenance/redistribution scanners are retained.
-The local initial6MiB loader-only image was created and host-mounted/readback
-checked with littlefs-python0.19.0; this is not an ESP32 mount or physical test.
+The local initial 6 MiB loader-only image was created and host-mounted/readback
+checked with littlefs-python 0.19.0; this is not an ESP32 mount or physical test.
 
 ## Qualification and capacity
 
-The six-MiB allocation fits the current16MiB platform with native deck and an
-Outrigger app up to3MiB; final offsets must use the actual compiled size and live
+The six-MiB allocation fits the current 16 MiB platform with native deck and an
+Outrigger app up to 3 MiB; final offsets must use the actual compiled size and live
 table. Store capacity for arbitrary pedal contents is not yet established.
-Keep upstream free-space checks: adding a package requires1,716,224 free bytes
+Keep upstream free-space checks: adding a package requires 1,716,224 free bytes
 for its package and backup reserves. Baseline/latest backups, sector deduplication,
 directory metadata and pending transactions make capacity content-dependent.
 No promise is made that the maximum ten package entries all fit.
 
 Executed host checks at implementation time:
 
-- Four board profiles validate and43 board-generation/blob tests pass.
+- Four board profiles validate and 43 board-generation/blob tests pass.
 - Actual managed updater/store code compiles with MSVC `/W4 /WX`; update ingress,
   running-app confirmation, absent/wrong-subtype/wrong-size store cases pass.
 - Actual Launcher extraction/source-preservation checks are detailed separately
   in STORE_PRESERVATION; they do not simulate a power cut or prove hardware mount.
 
-MCU compilation, actual Outrigger boot/display/touch, timed return, real MIDI,
-pedal backup/switching, content capacity and cold-start testing are still pending
-at this source revision. The user will test the real FM1 after all screen apps
+### Compiled artifact, 2026-11-23 UTC
+
+The clean source revision `e1114f57093ea1dfd8185cbf8d509bc0e1e62a22` compiled
+successfully with source epoch `1795407446` and the pinned Windows toolchain.
+Build ID: `20261123-041753-outrigger-e1114f5`.
+
+- Raw application: `F:\ESP32Platform\builds\outrigger-freenove_40-e1114f5\waveshare_169.ino.bin`.
+- Length: **1,801,584 bytes**, rounded Launcher allocation **0x1C0000**.
+- SHA-256: `8afc450b87524e85cc1cc7673f33cac696ddc6290b62fe30cbcac778ea27644e`.
+- Static RAM reported by Arduino: 98,364 of 327,680 bytes. Runtime free memory
+  and PSRAM operation have not been measured on this application.
+- `build-result.json` alongside the image records the source, tools and digest.
+  Audit logs/image inspection are under
+  `F:\ESP32Platform\audit\builds\20261123-041753-outrigger-e1114f5`.
+- Host esptool inspection validates the image checksum and appended hash, target
+  ESP32-S3, 16 MB flash, DIO/80 MHz and ESP-IDF v5.5.5. This is image validation,
+  not a physical boot or flash readback.
+
+The initial Windows include-argument failure is retained in the earlier audit;
+revision `e1114f5` fixes quoting in the build wrapper. All target translation
+units and the final link passed on the retry. The upstream standalone partition
+table produces a recovery-name warning; that table is not installed on this
+platform. The exclusive shared build lock was independently reopened after exit.
+
+The private loader-only `outr_store.bin` is 6,291,456 bytes with SHA-256
+`ce9666b475c479999da653accf35998a40d36a294fefc6be5ae45ef82cbdc45b` under
+`F:\ESP32Platform\builds\outrigger-loader-store-20261123`. Its geometry CSV
+uses image-relative offset zero, **never a device flash address**. Actual device
+allocation remains the coordinating process's responsibility; label lookup makes
+store-before-app and app-before-store layouts equally valid.
+
+Actual Outrigger boot/display/touch, store mount, timed return, real MIDI,
+pedal backup/switching, content capacity and cold-start testing are still pending.
+The user will test the real FM1 after all screen apps
 are ready. Direct USB replaces the workstation connection; do not infer physical
 MIDI success from a build or console response. A powered hub/controller is needed
 for the full routing rig, within the existing eight-channel limit.
