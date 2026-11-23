@@ -16,6 +16,7 @@
 #include <Wire.h>
 #include <esp_attr.h>
 #include <esp_system.h>
+#include <driver/gpio.h>
 
 #include "board_blob.h"
 #include "board_config.h"
@@ -216,6 +217,10 @@ void board_update_pins(int8_t high[4], int8_t low[4]) {
 }
 
 bool board_display_begin() {
+  // A prior application can retain backlight and touch-reset pads in deep sleep.
+  // Reclaim real GPIOs before driving them; expander pins have separate control.
+  if (cfg.lcd_bl >= 0 && cfg.lcd_bl < kExio) gpio_hold_dis(static_cast<gpio_num_t>(cfg.lcd_bl));
+  if (cfg.tp_rst >= 0 && cfg.tp_rst < kExio) gpio_hold_dis(static_cast<gpio_num_t>(cfg.tp_rst));
   const bool expander = cfg.expander != ExpanderDriver::None;
   if (expander) Wire.begin(cfg.tp_sda, cfg.tp_scl, 400000);
   // Pins wired to something Outrigger doesn't use (a buzzer, a speaker

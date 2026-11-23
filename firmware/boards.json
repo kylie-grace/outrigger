@@ -65,6 +65,27 @@
       "hold_high": [1],
       "hold_why": "GPIO1 (AUDIO_EN) is the SC8002B speaker amplifier's SHUTDOWN pin: high is off. A 10k pull-up already keeps it off; the profile holds it high so nothing else can switch it on. No buzzer.",
       "source": "Freenove/Freenove_ESP32_S3_Display: Schematic/2.8inch_ESP32-S3_Display_Schematic.pdf, Libraries/FNK0104AB TFT_eSPI setup FNK0104AB_2.8_240x320_ILI9341.h (BGR, inversion on, 40 MHz), touch sketches (FT6336U on SDA 16, SCL 15, RST 18, INT 17). Cross-checked with konsumer/fm1buddy's cyd-s3 env (esp32-s3-devkitc1-n16r8: 16 MB flash, 8 MB octal PSRAM)."
+    },
+    "freenove_40": {
+      "name": "Freenove ESP32-S3 Display 4.0\" (FNK0104S)",
+      "short_name": "Freenove 4.0\"",
+      "site_id": "freenove-esp32-s3-display-4.0",
+      "tag_id": 3,
+      "tested": false,
+      "chip": "ESP32-S3",
+      "flash_mb": 16,
+      "psram_mb": 8,
+      "psram": "octal",
+      "usb_host": "The native USB-C connector uses ESP32-S3 GPIO19/20. USB host and Computer mode share the connector; the actual FM1 test requires unplugging the workstation.",
+      "screen": {"width": 480, "height": 320, "shape": "rect", "corner_radius": 0, "font_boost": 1},
+      "display": {"driver": "st7796", "spi_hz": 40000000, "dc": 46, "cs": 10, "sck": 12, "mosi": 11, "miso": 13,
+                  "rst": null, "backlight": 45, "ips": true, "rotation": 1, "offsets": [0, 0, 0, 0]},
+      "touch": {"driver": "ft6336", "address": 56, "sda": 16, "scl": 15, "rst": 18, "int": 17},
+      "expander": null,
+      "hold_low": [],
+      "hold_high": [1],
+      "hold_why": "GPIO1 is the active-low audio amplifier enable: high keeps audio off.",
+      "source": "Freenove FNK0104S 4-inch schematic/setup and the independently qualified Launcher FNK0104S profile. ST7796 SPI and FT6336-family pins match the Freenove family; rotation 1 gives 480x320. Existing Outrigger drivers are reused. This Outrigger profile remains untested until physical qualification."
     }
   }
 }
