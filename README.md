@@ -1,3 +1,5 @@
+> **Freenove / Launcher integration:** read [FREENOVE_PLATFORM.md](FREENOVE_PLATFORM.md) for this branch's changes, build identity, license boundaries and actual qualification. Upstream documentation is preserved below.
+
 # Outrigger
 
 **Outrigger lets a USB MIDI controller play an M-VAVE FM-1 with no computer, and switches the FM-1's firmware for
