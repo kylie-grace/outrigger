@@ -5,6 +5,14 @@ Read [changes, build instructions and qualification](FREENOVE_PLATFORM.md) for t
 
 **Recorded status:** Installed with 4 MiB store; owner reports basic pedal use and touchscreen return
 
+## What this edition adds
+
+- Add the freenove_40 board profile while preserving Outrigger's existing FM1 companion features.
+- Provide Setup return, managed screen-updater boundaries and separate application settings.
+- Use an explicitly owned, bounds-checked store of at least 4 MiB, without automatic formatting.
+
+[Support for this fork](SUPPORT_FREENOVE.md) · [Contributing to this edition](CONTRIBUTING_FREENOVE.md)
+
 **Upstream:** [chadthornton/outrigger](https://github.com/chadthornton/outrigger). Original authorship, Git history and license notices are retained.
 
 **Source license:** `GPL-3.0-only`. Dependencies and assets retain their separate terms.
