@@ -13,6 +13,8 @@ Read [changes, build instructions and qualification](FREENOVE_PLATFORM.md) for t
 
 [Support for this fork](SUPPORT_FREENOVE.md) · [Contributing to this edition](CONTRIBUTING_FREENOVE.md)
 
+[Maintained repository](https://github.com/kylie-grace/outrigger) · [Platform handbook](https://github.com/kylie-grace/esp32-platform)
+
 **Upstream:** [chadthornton/outrigger](https://github.com/chadthornton/outrigger). Original authorship, Git history and license notices are retained.
 
 **Source license:** `GPL-3.0-only`. Dependencies and assets retain their separate terms.
