@@ -1,6 +1,6 @@
 # Contributing: Outrigger Freenove integration
 
-[Maintained repository](https://github.com/kylie-grace/outrigger)
+[Maintained repository](https://github.com/kylie-grace/outrigger) · [Platform handbook](https://github.com/kylie-grace/freenove-app-deck)
 
 Start with [the component guide](FREENOVE_PLATFORM.md), [support requirements](SUPPORT_FREENOVE.md) and the preserved upstream README. Private-workstation references in historical docs describe provenance; contributors should use their own explicit tool/cache/temp paths.
 

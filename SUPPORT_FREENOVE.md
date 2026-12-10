@@ -1,6 +1,6 @@
 # Support: Outrigger for Freenove
 
-[Maintained repository](https://github.com/kylie-grace/outrigger)
+[Maintained repository](https://github.com/kylie-grace/outrigger) · [Platform handbook](https://github.com/kylie-grace/freenove-app-deck)
 
 Report this edition's changes in [this maintained repository](https://github.com/kylie-grace/outrigger/issues) when its Issues feature is enabled.
 
